@@ -29,6 +29,7 @@ import com.myAllVideoBrowser.ui.main.progress.ProgressViewModel
 import com.myAllVideoBrowser.ui.main.proxies.ProxiesViewModel
 import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.AppUpdater
 import com.myAllVideoBrowser.util.SharedPrefHelper
 import com.myAllVideoBrowser.util.get
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState
@@ -172,6 +173,12 @@ class MainActivity : BaseActivity() {
         handleScreenOrientationSettingsInit()
 
         onNewIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Checks GitHub for a newer build at most every few hours.
+        AppUpdater.checkOnStartup(this)
     }
 
     override fun onNewIntent(intent: Intent) {

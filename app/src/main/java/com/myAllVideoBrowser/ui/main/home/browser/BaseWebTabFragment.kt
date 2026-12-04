@@ -26,6 +26,7 @@ import com.myAllVideoBrowser.ui.main.proxies.ProxiesFragment
 import com.myAllVideoBrowser.ui.main.settings.SettingsFragment
 import com.myAllVideoBrowser.ui.main.settings.adblock.AdBlockSettingsFragment
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.AppUpdater
 import com.myAllVideoBrowser.util.SharedPrefHelper
 import com.myAllVideoBrowser.util.get
 import kotlinx.coroutines.Dispatchers
@@ -216,7 +217,7 @@ abstract class BaseWebTabFragment : BaseFragment() {
     private fun showAboutDialog() {
         val currentVersion = BuildConfig.VERSION_NAME
         val developerUrl = "https://github.com/alexch33"
-        val latestReleaseUrl = "https://github.com/kuzayengineering/superx/releases/latest"
+        val latestReleaseUrl = AppUpdater.RELEASES_PAGE
         val btcAddress = "bc1q97xgwurjf2p5at9kzm96fkxymf3rh6gfmfq8fj"
         val currentVersionString = requireContext().getString(R.string.currentVersion)
         val latestVersionString = requireContext().getString(R.string.latestVersion)
@@ -249,6 +250,9 @@ abstract class BaseWebTabFragment : BaseFragment() {
                 ).show()
             }
             .show()
+
+        // Offer to install right away if a newer build is published.
+        AppUpdater.checkNow(requireActivity())
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
