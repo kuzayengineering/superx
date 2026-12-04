@@ -216,7 +216,7 @@ abstract class BaseWebTabFragment : BaseFragment() {
     private fun showAboutDialog() {
         val currentVersion = BuildConfig.VERSION_NAME
         val developerUrl = "https://github.com/alexch33"
-        val latestReleaseUrl = "https://github.com/alexch33/super-video-downloader/releases/latest"
+        val latestReleaseUrl = "https://github.com/kuzayengineering/superx/releases/latest"
         val btcAddress = "bc1q97xgwurjf2p5at9kzm96fkxymf3rh6gfmfq8fj"
         val currentVersionString = requireContext().getString(R.string.currentVersion)
         val latestVersionString = requireContext().getString(R.string.latestVersion)

@@ -131,11 +131,17 @@ android {
 
     // Default Config
     defaultConfig {
-        applicationId = "com.myAllVideoBrowser"
+        // Own app ID so this copy installs alongside the official SuperX and
+        // gets its updates only from github.com/kuzayengineering/superx.
+        applicationId = "com.kuzay.superx"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 532
-        versionName = "0.9.2.2"
+        // The automatic GitHub build passes BUILD_NUMBER so every release gets a
+        // higher version than the last (Android only installs higher versions).
+        // Steps of 10 leave room for the +1..+4 per-CPU-type offsets below.
+        val buildNumber = System.getenv("BUILD_NUMBER")?.toIntOrNull()
+        versionCode = if (buildNumber != null) 100000 + buildNumber * 10 else 532
+        versionName = if (buildNumber != null) "0.9.2.2-k$buildNumber" else "0.9.2.2"
 
         if (isSingleAbiRequested) {
             splits {
