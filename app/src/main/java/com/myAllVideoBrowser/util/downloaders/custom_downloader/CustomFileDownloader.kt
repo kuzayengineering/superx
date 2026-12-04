@@ -152,7 +152,9 @@ class CustomFileDownloader(
 
         val isUrlSupportBytesRangeHeader = isUrlSupportingBytesRangeHeader()
 
-        if (!isUrlSupportBytesRangeHeader || (this.threadCount == 1 && isForceStreamDownloadMode)) {
+        // Without a known size the file can't be split into parts (the old code
+        // produced empty ranges and "finished" instantly), so stream it instead.
+        if (contentSize <= 0 || !isUrlSupportBytesRangeHeader || (this.threadCount == 1 && isForceStreamDownloadMode)) {
             val result = executorService.submit {
                 AppLogger.d("Range header not supported, falling back to single-threaded download.")
                 downloadRegularStream(fileChannel)
@@ -196,7 +198,11 @@ class CustomFileDownloader(
         val isCanceledLocal = isCanceled.get() || Helper.isCanceled(file)
         val isSavedLocal = isSaved.get() || Helper.isSave(file)
 
-        if (allPartsSucceed && !isPausedLocal && !isCanceledLocal && !isSavedLocal) {
+        val missingBytes = contentSize - totalCopiedBytes
+        if (allPartsSucceed && missingBytes > 0 && !isPausedLocal && !isCanceledLocal && !isSavedLocal) {
+            AppLogger.d("CHUNKS INCOMPLETE: missing $missingBytes bytes")
+            this.onFailure(IOException("Download incomplete: ${missingBytes} bytes missing, please resume"))
+        } else if (allPartsSucceed && !isPausedLocal && !isCanceledLocal && !isSavedLocal) {
             this.onSuccess()
         } else if (isSavedLocal) {
             AppLogger.d("CHUNKS STOPPED AND SAVE")
@@ -251,12 +257,16 @@ class CustomFileDownloader(
                 }
             }
 
+            val expected = totalBytesAll.get()
             if (Helper.isPaused(file)) {
                 this.onFailure(Exception(PAUSE_ACTION))
             } else if (Helper.isSave(file)) {
                 this.onFailure(Exception(STOPPED_AND_SAVE_ACTION))
             } else if (Helper.isCanceled(file)) {
                 this.onFailure(Exception(CANCELED_ACTION))
+            } else if (expected > 0 && bytesCopied < expected) {
+                // The connection ended before the whole file arrived.
+                this.onFailure(IOException("Download incomplete: got $bytesCopied of $expected bytes"))
             } else {
                 this.onSuccess()
             }
@@ -340,60 +350,97 @@ class CustomFileDownloader(
             "CHUNK $chunkIndex DOWNLOAD START, bytes copied: $bytesCopied  isResume: $isResume"
         )
 
+        val chunkLength = range.last - range.first + 1
+        totalBytesChunks[chunkIndex] = chunkLength
         copiedBytesChunks[chunkIndex] = bytesCopied
 
-        if (range.first + bytesCopied >= range.last) {
-            val total = range.last - range.first + 1
-            totalBytesChunks[chunkIndex] = total
-            copiedBytesChunks[chunkIndex] = total
-
+        if (bytesCopied >= chunkLength) {
+            copiedBytesChunks[chunkIndex] = chunkLength
             return
         }
 
-        val req = if (threadCount == 1) {
-            getOkRequestRange(range.first + bytesCopied, null)
-        } else getOkRequestRange(range.first + bytesCopied, range.last)
-        client.newCall(req).execute().use { res ->
+        // Many servers (CDNs especially) answer a Range request with only part of
+        // what was asked for, e.g. a few MB of a multi-GB file, and expect the
+        // client to ask again for the rest. Connections to long files also drop.
+        // Previously the chunk was treated as finished as soon as one response
+        // ended, which silently left the rest of the file empty: long videos
+        // stopped playing partway through but were reported as downloaded.
+        // Keep requesting from where we stopped until the chunk is complete.
+        var failuresWithoutProgress = 0
+        RandomAccessFile(chunkFile, "rw").channel.use { chunkChannel ->
+            while (bytesCopied < chunkLength) {
+                checkInterrupted()
 
-            if (res.body.contentLength() == -1L) {
-                throw IOException("Content Length Not Found")
-            }
+                val bytesBefore = bytesCopied
+                try {
+                    val req = getOkRequestRange(range.first + bytesCopied, range.last)
+                    client.newCall(req).execute().use { res ->
+                        if (res.code != 206) {
+                            // 200 means the server ignored Range and is sending the
+                            // file from the start; writing that at this offset
+                            // would corrupt the file.
+                            throw IOException("Server did not return the requested range (HTTP ${res.code})")
+                        }
 
-            val inputStream = res.body.byteStream()
-            val buffer = ByteArray(Helper.DOWNLOAD_BUFFER_SIZE)
-
-            copiedBytesChunks[chunkIndex] = bytesCopied
-            totalBytesChunks[chunkIndex] = res.body.contentLength()
-
-            var bytesRead = 0
-
-            RandomAccessFile(chunkFile, "rw").channel.use { chunkChannel ->
-                inputStream.use { urlStream ->
-                    while (!isSaved.get() && !isPaused.get() && !isCanceled.get() && (urlStream.read(
-                            buffer
-                        ).also { bytesRead = it }) >= 0
-                    ) {
-                        fileChannel.write(
-                            ByteBuffer.wrap(buffer, 0, bytesRead),
-                            offset + bytesCopied
-                        )
-                        bytesCopied += bytesRead
-                        chunkChannel.write(ByteBuffer.wrap("$bytesCopied".toByteArray()), 0)
-                        this.onChunkProgressUpdate(
-                            bytesCopied, totalBytesChunks[chunkIndex], chunkIndex
-                        )
+                        val buffer = ByteArray(Helper.DOWNLOAD_BUFFER_SIZE)
+                        var bytesRead = 0
+                        res.body.byteStream().use { urlStream ->
+                            while (bytesCopied < chunkLength && !isSaved.get() && !isPaused.get() && !isCanceled.get() &&
+                                (urlStream.read(buffer).also { bytesRead = it }) >= 0
+                            ) {
+                                // Never write past the end of this chunk.
+                                val toWrite = minOf(bytesRead.toLong(), chunkLength - bytesCopied).toInt()
+                                fileChannel.write(
+                                    ByteBuffer.wrap(buffer, 0, toWrite),
+                                    offset + bytesCopied
+                                )
+                                bytesCopied += toWrite
+                                chunkChannel.write(ByteBuffer.wrap("$bytesCopied".toByteArray()), 0)
+                                this.onChunkProgressUpdate(bytesCopied, chunkLength, chunkIndex)
+                            }
+                        }
                     }
-                    if (Helper.isPaused(file)) {
-                        throw Exception(PAUSE_ACTION)
+                } catch (e: IOException) {
+                    AppLogger.w("Chunk $chunkIndex interrupted at $bytesCopied/$chunkLength: ${e.message}")
+                    if (bytesCopied == bytesBefore && ++failuresWithoutProgress >= Helper.MAX_RETRIES_WITHOUT_PROGRESS) {
+                        throw e
                     }
-                    if (Helper.isSave(file)) {
-                        throw Exception(STOPPED_AND_SAVE_ACTION)
+                    Thread.sleep(Helper.RETRY_DELAY_MS * failuresWithoutProgress.coerceAtLeast(1))
+                    continue
+                }
+
+                if (bytesCopied > bytesBefore) {
+                    failuresWithoutProgress = 0
+                } else if (bytesCopied < chunkLength && !isSaved.get() && !isPaused.get() && !isCanceled.get()) {
+                    if (++failuresWithoutProgress >= Helper.MAX_RETRIES_WITHOUT_PROGRESS) {
+                        throw IOException("Chunk $chunkIndex stopped receiving data at $bytesCopied/$chunkLength bytes")
                     }
-                    if (Helper.isCanceled(file)) {
-                        throw Exception(CANCELED_ACTION)
-                    }
+                    Thread.sleep(Helper.RETRY_DELAY_MS * failuresWithoutProgress)
                 }
             }
+        }
+        checkInterrupted()
+    }
+
+    private fun checkInterrupted() {
+        if (Helper.isPaused(file)) {
+            throw Exception(PAUSE_ACTION)
+        }
+        if (Helper.isSave(file)) {
+            throw Exception(STOPPED_AND_SAVE_ACTION)
+        }
+        if (Helper.isCanceled(file)) {
+            throw Exception(CANCELED_ACTION)
+        }
+        if (isPaused.get() || isSaved.get() || isCanceled.get()) {
+            // Flags are refreshed from the marker files during progress updates.
+            throw Exception(
+                when {
+                    isSaved.get() -> STOPPED_AND_SAVE_ACTION
+                    isPaused.get() -> PAUSE_ACTION
+                    else -> CANCELED_ACTION
+                }
+            )
         }
     }
 
@@ -462,7 +509,13 @@ class CustomFileDownloader(
 
         const val SAVE_FILE_NAME = "save"
 
-        const val DOWNLOAD_BUFFER_SIZE = 1024
+        const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
+
+        // A chunk gives up only after this many attempts in a row that receive
+        // no data at all; any progress resets the count.
+        const val MAX_RETRIES_WITHOUT_PROGRESS = 5
+
+        const val RETRY_DELAY_MS = 2000L
 
         fun unPause(fileToUnStop: File) {
             File(fileToUnStop.parentFile, PAUSE_FILE_NAME).delete()
