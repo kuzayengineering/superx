@@ -454,6 +454,20 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         }
 
 
+        // Big videos are made of hundreds of pieces, and sites often answer
+        // "HTTP 429 Too Many Requests" when asked for them quickly. yt-dlp's
+        // defaults retry only 10 times with no pause, which keeps the limit in
+        // place, and when the retries run out it either fails the download or
+        // (with one connection) silently skips the piece, leaving gaps in a
+        // video that is reported as finished. Back off between retries
+        // (1s, 2s, 4s ... up to 60s), retry longer, and never skip a piece:
+        // if one truly can't be fetched the download stops and can be resumed.
+        request.addOption("--fragment-retries", 30)
+        request.addOption("--retries", 15)
+        request.addOption("--retry-sleep", "fragment:exp=1:60")
+        request.addOption("--retry-sleep", "http:exp=1:60")
+        request.addOption("--abort-on-unavailable-fragments")
+
         // any another downloader has issues
         request.addOption("--hls-prefer-native")
         // without this download will start again from beginning after error
