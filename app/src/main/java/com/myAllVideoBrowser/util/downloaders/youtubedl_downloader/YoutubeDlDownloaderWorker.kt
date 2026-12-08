@@ -43,6 +43,17 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         const val DOWNLOAD_FILENAME_KEY = "download_filename"
         const val IS_FINISHED_DOWNLOAD_ACTION_KEY = "action"
         private const val UPDATE_INTERVAL = 2000
+
+        // Automatic restarts after a download stops on a network/site error.
+        private const val MAX_AUTO_RESTARTS = 50
+        private const val MAX_RESTARTS_WITHOUT_PROGRESS = 3
+        private const val RESTART_DELAY_SECONDS = 30L
+        private val RESTARTABLE_ERROR = Regex(
+            "HTTP Error (403|404|408|410|429|5\\d\\d)|Giving up after|unable to continue|" +
+                    "timed out|Connection (reset|refused|aborted)|Read timed out|" +
+                    "IncompleteRead|Unable to download|Network is unreachable",
+            RegexOption.IGNORE_CASE
+        )
     }
 
     private lateinit var tmpFile: File
@@ -53,6 +64,10 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     private var downloadJobDisposable: Disposable? = null
     private var cookieFile: File? = null
     private var lastTmpDirSize = 0L
+    private var autoRestarts = 0
+    private var restartsWithoutProgress = 0
+    private var progressAtLastStart = 0
+    private var restartDisposable: Disposable? = null
 
     @Volatile
     var time = 0L
@@ -60,6 +75,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     override suspend fun afterDone() {
         super.afterDone()
         monitorProcessDisposable?.dispose()
+        restartDisposable?.dispose()
     }
 
     override fun handleAction(
@@ -209,6 +225,8 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
             task.also { it.taskState = VideoTaskState.DOWNLOADING }).blockingFirst(Unit)
 
         downloadJobDisposable?.dispose()
+        restartDisposable?.dispose()
+        progressAtLastStart = progressCached
 
         if (fileUtil.isFreeSpaceAvailable()) {
             startDownloadProcess(url, request, task, taskId)
@@ -342,7 +360,9 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                 }
             }
         }.doOnError {
-            handleError(taskId, url, progressCached, it, task.title)
+            if (!tryAutoRestart(taskId, task, it)) {
+                handleError(taskId, url, progressCached, it, task.title)
+            }
         }.onErrorComplete().subscribe { dlResponse ->
             // Seems like youtube-dlp has a bug and sometimes skip removing already merged fragments
             val list = tmpFile.listFiles()
@@ -461,8 +481,9 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         // (with one connection) silently skips the piece, leaving gaps in a
         // video that is reported as finished. Back off between retries
         // (1s, 2s, 4s ... up to 60s), retry longer, and never skip a piece:
-        // if one truly can't be fetched the download stops and can be resumed.
-        request.addOption("--fragment-retries", 30)
+        // if one truly can't be fetched the download stops, and is then
+        // restarted automatically with fresh links (see tryAutoRestart).
+        request.addOption("--fragment-retries", 10)
         request.addOption("--retries", 15)
         request.addOption("--retry-sleep", "fragment:exp=1:60")
         request.addOption("--retry-sleep", "http:exp=1:60")
@@ -502,6 +523,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
 
     @SuppressLint("CheckResult")
     private fun monitorDownloadProcess(taskId: String, task: VideoTaskItem) {
+        monitorProcessDisposable?.dispose()
         monitorProcessDisposable =
             Observable.interval(0, 1, TimeUnit.SECONDS).subscribeOn(Schedulers.io())
                 .map { FileUtil.calculateFolderSize(tmpFile) }.onErrorReturn { -1 }
@@ -573,6 +595,52 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                         }
                     }
                 }
+    }
+
+    /**
+     * Long downloads often stop part way because the site's video links
+     * expire ("HTTP Error 410: Gone" / 403) or the site keeps refusing
+     * requests (429). Starting yt-dlp again fetches fresh links from the page
+     * and it continues from the last finished piece, so instead of failing
+     * the download, wait a little and restart it automatically. Give up only
+     * when several restarts in a row make no progress at all.
+     */
+    private fun tryAutoRestart(taskId: String, task: VideoTaskItem, throwable: Throwable): Boolean {
+        if (throwable is YoutubeDL.CanceledException) return false
+        if (isCanceled || stopAndSavedIds.contains(taskId) || getDone() || isStopped) return false
+        if (inputData.getBoolean(GenericDownloader.Constants.IS_LIVE, false)) return false
+        val message = throwable.message ?: ""
+        if (!RESTARTABLE_ERROR.containsMatchIn(message)) return false
+
+        if (progressCached > progressAtLastStart) {
+            restartsWithoutProgress = 0
+        } else {
+            restartsWithoutProgress++
+        }
+        if (restartsWithoutProgress > MAX_RESTARTS_WITHOUT_PROGRESS) return false
+        if (autoRestarts >= MAX_AUTO_RESTARTS) return false
+        autoRestarts++
+
+        AppLogger.d("Auto-restarting download $taskId (#$autoRestarts) after: $message")
+        val status =
+            "Connection to the site was lost (link expired or too many requests). " +
+                    "Continuing automatically in ${RESTART_DELAY_SECONDS}s… (restart $autoRestarts)"
+        showProgress(taskId, task.title, progressCached, status, tmpFile, false)
+        saveProgress(
+            taskId,
+            LineInfo(taskId, 0.0, 0.0, sourceLine = status),
+            task.also { it.taskState = VideoTaskState.DOWNLOADING }
+        ).blockingFirst(Unit)
+
+        restartDisposable?.dispose()
+        restartDisposable = Observable.timer(RESTART_DELAY_SECONDS, TimeUnit.SECONDS)
+            .subscribeOn(Schedulers.io())
+            .subscribe({
+                if (!isCanceled && !stopAndSavedIds.contains(taskId) && !getDone() && !isStopped) {
+                    startDownload(task, true)
+                }
+            }, { AppLogger.d("Auto-restart failed: $it") })
+        return true
     }
 
     private fun handleError(
