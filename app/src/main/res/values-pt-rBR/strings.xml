@@ -115,7 +115,7 @@
     <string name="doh_ad_guard">DOH da Adguard</string>
     <string name="custom_dns_saved_message">DNS personalizado salvo</string>
     <string name="app_icon">Ícone da aplicação</string>
-    <string name="app_name">SuperX</string>
+    <string name="app_name">SuperXKE</string>
     <string name="settings_detection">Configuração de detecção</string>
     <string name="settings_downloading">Configuração de download</string>
     <string name="use_legacy_m3u8_detection">Usar youtube-dlp para detecção de m3u8/mpd</string>

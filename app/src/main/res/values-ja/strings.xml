@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SuperX</string>
+    <string name="app_name">SuperXKE</string>
     <string name="browser_search_hint">DuckDuckGoで検索またはURLを入力</string>
 
     <string name="title_video">動画</string>

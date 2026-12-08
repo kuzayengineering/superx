@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_icon">Uygulama Simgesi</string>
-    <string name="app_name">SuperX</string>
+    <string name="app_name">SuperXKE</string>
     <string name="browser_search_hint">DuckDuckGo\'da arama yapın veya URL girin</string>
     <string name="title_video">Video</string>
     <string name="title_progress">İlerleme</string>

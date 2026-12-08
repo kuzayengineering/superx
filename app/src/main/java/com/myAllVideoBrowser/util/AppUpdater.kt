@@ -130,7 +130,7 @@ object AppUpdater {
         val builder = MaterialAlertDialogBuilder(activity)
             .setTitle("Update available")
             .setMessage(
-                "A new version of SuperX is available.\n\n" +
+                "A new version of SuperXKE is available.\n\n" +
                         "Installed: ${BuildConfig.VERSION_NAME}\nNew: $version$sizeText"
             )
             .setNegativeButton("Later") { _, _ ->
@@ -248,7 +248,7 @@ object AppUpdater {
             MaterialAlertDialogBuilder(activity)
                 .setTitle("One-time permission needed")
                 .setMessage(
-                    "To install updates, Android needs you to allow SuperX to install apps.\n\n" +
+                    "To install updates, Android needs you to allow SuperXKE to install apps.\n\n" +
                             "On the next screen, turn on \"Allow from this source\", then come back " +
                             "and tap Install again."
                 )
@@ -261,7 +261,7 @@ object AppUpdater {
                             )
                         )
                     } catch (_: Throwable) {
-                        toast(activity, "Open Settings > Apps > SuperX > Install unknown apps")
+                        toast(activity, "Open Settings > Apps > SuperXKE > Install unknown apps")
                     }
                     // Ask again the next time the app opens.
                     prefs(activity).edit().putLong(KEY_LAST_CHECK, 0).apply()
@@ -299,7 +299,7 @@ object AppUpdater {
     private fun cleanOldDownloads(context: Context) {
         val current = buildNumberOf(BuildConfig.VERSION_NAME)
         updatesDir(context).listFiles()?.forEach { f ->
-            // File names look like "SuperX-0.9.2.2-k17-arm64-v8a.apk".
+            // File names look like "SuperXKE-0.9.2.2-k17-arm64-v8a.apk".
             val build = Regex("""-k(\d+)-""").find(f.name)?.groupValues?.get(1)?.toIntOrNull()
             if (build == null || current == null || build <= current || f.name.endsWith(".part")) f.delete()
         }
