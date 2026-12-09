@@ -216,39 +216,20 @@ abstract class BaseWebTabFragment : BaseFragment() {
 
     private fun showAboutDialog() {
         val currentVersion = BuildConfig.VERSION_NAME
-        val developerUrl = "https://github.com/alexch33"
         val latestReleaseUrl = AppUpdater.RELEASES_PAGE
-        val btcAddress = "bc1q97xgwurjf2p5at9kzm96fkxymf3rh6gfmfq8fj"
+        val sourceUrl = AppUpdater.SOURCE_PAGE
         val currentVersionString = requireContext().getString(R.string.currentVersion)
         val latestVersionString = requireContext().getString(R.string.latestVersion)
         val checkingUpdatesString = requireContext().getString(R.string.checkingForUpdates)
         val checkingFailedString = requireContext().getString(R.string.checkingForUpdatesFailed)
-        val developerString = requireContext().getString(R.string.developer)
-        val copyBtcString = requireContext().getString(R.string.copyBTC)
-        val btcAddressString = requireContext().getString(R.string.btcAddress)
-        val btcCopiedString = requireContext().getString(R.string.btcCopied)
-        val projectSupportString = requireContext().getString(R.string.supportString)
-
+        // GPL-3.0: keep a short note of where this app comes from and where its source is.
+        val creditString =
+            "Based on Super Video Downloader (GPL-3.0).\nSource code: $sourceUrl"
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.about)
-            .setMessage("$currentVersionString: $currentVersion\n$checkingUpdatesString")
+            .setMessage("$currentVersionString: $currentVersion\n$checkingUpdatesString\n\n$creditString")
             .setPositiveButton(R.string.ok, null)
-            .setNeutralButton(developerString) { _, _ ->
-                val intent = Intent(Intent.ACTION_VIEW, developerUrl.toUri())
-                startActivity(intent)
-            }
-            .setNegativeButton(copyBtcString) { _, _ ->
-                val clipboard =
-                    requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText(btcAddressString, btcAddress)
-                clipboard.setPrimaryClip(clip)
-                Toast.makeText(
-                    requireContext(),
-                    btcCopiedString,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
             .show()
 
         // Offer to install right away if a newer build is published.
@@ -266,12 +247,12 @@ abstract class BaseWebTabFragment : BaseFragment() {
                     val latestVersion = redirectedUrl.substringAfterLast("/")
 
                     withContext(Dispatchers.Main) {
-                        dialog.setMessage("$currentVersionString: $currentVersion\n$latestVersionString: $latestVersion\n\n$developerString: $developerUrl\n\n$projectSupportString: $btcAddress")
+                        dialog.setMessage("$currentVersionString: $currentVersion\n$latestVersionString: $latestVersion\n\n$creditString")
                     }
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
-                    dialog.setMessage("$currentVersionString: $currentVersion\n$checkingFailedString.\n\n$developerString: $developerUrl\n\n$projectSupportString: $btcAddress")
+                    dialog.setMessage("$currentVersionString: $currentVersion\n$checkingFailedString.\n\n$creditString")
                 }
             }
         }

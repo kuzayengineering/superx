@@ -165,12 +165,7 @@
     <string name="accessibility_close">Закрыть</string>
     <string name="currentVersion">Текущая версия</string>
     <string name="checkingForUpdates">Проверка на обновления...</string>
-    <string name="developer">Разработчик</string>
-    <string name="copyBTC">копировать BTC</string>
-    <string name="btcAddress">BTC  кошелёк</string>
-    <string name="btcCopied">BTC  кошелёк скопирован в буфер обмена</string>
     <string name="latestVersion">Последняя версия</string>
-    <string name="supportString">Поддержка проекта</string>
     <string name="checkingForUpdatesFailed">Ошибка при проверкке на обновления</string>
     <string name="accessibility_back">Назад</string>
     <string name="accessibility_forward">Вперёд</string>
@@ -216,7 +211,6 @@
     <string name="advanced_guide">Продвинутое руководство</string>
     <string name="advanced_guide_title">Продвинутое руководство по детекторам</string>
     <string name="advanced_guide_text">В SuperX есть 3 различных типа детекторов видео:\n\n1. Детектор по URL:\nСканирует адреса страниц напрямую. Подходит для сайтов вроде Facebook или TikTok, где ссылки на видео находятся в URL.\n\n2. Детектор обычных файлов:\nОтслеживает сетевые запросы для обнаружения прямых медиафайлов (MP4, WebM, аудио и т. д.).\n\n3. Детектор M3U8 / MPD потоков:\nОбнаруживает плейлисты потокового видео (HLS / DASH). Работает в двух вариантах:\n • Движок youtube-dlp: Очень стабильный и надежный, но более медленный.\n • Детектор SuperX: Новый, экспериментальный и сверхбыстрый (менее секунды).\n\nКак настроить под конкретные сайты:\nПо умолчанию все детекторы включены. В Настройках вы можете настроить их более точечно:\n • Для Facebook или TikTok (где обнаружение работает только по URL): Вы можете отключить детекторы обычных файлов и M3U8/MPD.\n • Для сайтов с перехватом сетевых запросов: Вы можете отключить поиск по URL.\n • Посмотреть, какой именно детектор сработал, можно в «Логах детектора» в меню. Отключайте ненужные детекторы для более быстрой работы!</string>
-    <string name="supporting_project">SuperX создан с душой, чтобы обеспечить вам лучший опыт загрузки. Если вам нравится это приложение, пожалуйста, поддержите его дальнейшее развитие, новые функции и техническое обслуживание. Вы можете поддержать проект с помощью BTC-кошелька (доступен в разделе «О программе» или в файле README на GitHub). Спасибо за помощь в развитии проекта!</string>
 
     <string name="filename_already_exists">Имя файла уже существует</string>
     <string name="settings_import_media">Импорт видео или аудио файла</string>

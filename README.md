@@ -1,36 +1,24 @@
-# Android Video and Audio Downloader app with browser, player and custom downloaders
+# SuperXKE — Android video and audio downloader with browser, player and custom downloaders
 
 ## Disclaimer
 
-This project was created for research and educational purposes to explore the downloading of a wide variety of video formats and stream types. The developer does not take any responsibility for illegal actions performed by users of this application.
+This project was created for research and educational purposes to explore the downloading of a wide variety of video formats and stream types. The developer does not take any responsibility for illegal actions performed by users of this applica## Get the app
 
-Recommended way to get the app: **[Download from F-Droid](https://f-droid.org/packages/com.myAllVideoBrowser)**.  
-It is published as a **[reproducible build](https://verification.f-droid.org/packages/com.myAllVideoBrowser/)**; F-Droid verifies that the source code matches both their binary and the APK in this repository's [Releases](https://github.com/alexch33/super-video-downloader/releases).
+Download the latest APK from this repository's [Releases](https://github.com/kuzayengineering/superx/releases/latest).
+Once installed, the app checks for new releases itself and offers to install them.
 
-[![F-Droid](https://img.shields.io/f-droid/v/com.myAllVideoBrowser?color=b4eb12&label=F-Droid&logo=fdroid&logoColor=1f78d2)](https://f-droid.org/packages/com.myAllVideoBrowser)
-[![Google Play](https://img.shields.io/badge/Google%20Play-Get%20it%20on-green?logo=google-play&logoColor=white)](https://play.google.com/store/apps/details?id=com.myAllVideoBrowser)
+## About this version
 
-<table width="100%">
-  <tr>
-    <td align="center" width="50%">
-      <a href="https://f-droid.org/packages/com.myAllVideoBrowser">
-        <img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="128">
-      </a>
-    </td>
-    <td align="center" width="50%">
-      <a href="https://play.google.com/store/apps/details?id=com.myAllVideoBrowser">
-        <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="100">
-      </a>
-    </td>
-  </tr>
-</table>
+SuperXKE is a modified version of [Super Video Downloader](https://github.com/alexch33/super-video-downloader),
+released under the same GPL-3.0 license (see [LICENSE](LICENSE)). Changes in this version include:
 
-## Developer Support. Donations.
-If you want see new features, bug fixes and updates, you could support the project by donating to the address below.
+- Long videos download completely (no more stopping after about 30 minutes).
+- Automatic back-off and restart when a site rate-limits ("429") or its video links expire ("410"),
+  including reopening the page and pressing play to get a fresh link.
+- Built-in updater that installs new releases from GitHub.
+- Open browser tabs are remembered across restarts and updates.
 
-| Type | Address |
-| :--- | :--- |
-| <img src="https://en.bitcoin.it/w/images/en/2/29/BC_Logo_.png" alt="Bitcoin" width="50"/> | `bc1q97xgwurjf2p5at9kzm96fkxymf3rh6gfmfq8fj` |
+fj` |
 
 ## Features
 

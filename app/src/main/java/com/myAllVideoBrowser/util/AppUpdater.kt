@@ -44,6 +44,7 @@ object AppUpdater {
     private const val REPO = "kuzayengineering/superx"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/$REPO/releases/latest"
     const val RELEASES_PAGE = "https://github.com/$REPO/releases/latest"
+    const val SOURCE_PAGE = "https://github.com/$REPO"
 
     private const val PREFS = "app_updater"
     private const val KEY_LAST_CHECK = "last_check"

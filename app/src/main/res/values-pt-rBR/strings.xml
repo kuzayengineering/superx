@@ -175,12 +175,7 @@
     <string name="accessibility_close">Fechar</string>
     <string name="currentVersion">Versão atual</string>
     <string name="checkingForUpdates">Verificando atualizações…</string>
-    <string name="developer">Desenvolvedor(a)</string>
-    <string name="copyBTC">Copiar BTC</string>
-    <string name="btcAddress">Endereço BTC</string>
-    <string name="btcCopied">Endereço BTC copiado para a área de transferência</string>
     <string name="latestVersion">Versão mais recente</string>
-    <string name="supportString">Suporte ao projeto BTC</string>
     <string name="checkingForUpdatesFailed">Falha ao verificar atualizações.</string>
     <string name="clear">Limpar</string>
     <string name="logs">Logs de detecção</string>
@@ -221,7 +216,6 @@
     <string name="advanced_guide">Guia avançado</string>
     <string name="advanced_guide_title">Guia de detecção avançada</string>
     <string name="advanced_guide_text">O SuperX possui 3 tipos diferentes de motores de detecção de vídeo:\n\n1. Detecção por URL:\nExamina URLs de páginas da web diretamente. Ideal para sites como Facebook ou TikTok, onde URLs de vídeo estão incorporadas em links da web.\n\n2. Detecção de arquivos regulares:\nInspeciona solicitações de rede para arquivos de mídia diretos como MP4, WebM, áudio, etc.\n\n3. Detecção de streaming M3U8 / MPD:\nDetecta listas de reprodução de streaming (HLS / DASH). Disponível em duas variantes:\n • Motor youtube-dlp: Muito estável e confiável, mas um pouco mais lento.\n • Detector SuperX: Novo, experimental e extremamente rápido (menos de um segundo).\n\nComo otimizar para sites específicos:\nPor padrão, todos os detetores estão ativados. Você pode ajustá-los finamente nas Configurações para sites específicos:\n • Para Facebook ou TikTok (onde a detecção funciona apenas por URL): Você pode desativar a detecção de arquivos regulares e a detecção M3U8/MPD.\n • Para sites de streaming (onde a detecção funciona interceptando solicitações de rede): Você pode desativar a detecção de URL.\n • Você pode verificar os Logs de detecção no menu para ver qual detetor está encontrando vídeos e desativar detetores não utilizados para obter um desempenho mais rápido!</string>
-    <string name="supporting_project">O SuperX foi criado com paixão para oferecer a você a melhor experiência de download. Se você gosta deste aplicativo, considere apoiar seu desenvolvimento contínuo, novas melhorias de recursos e manutenção. Você pode apoiar o projeto usando uma carteira BTC (disponível na seção \"Sobre\" ou no README do GitHub). Obrigado por ajudar a manter este projeto prosperando!</string>
 
     <string name="filename_already_exists">O nome do arquivo já existe</string>
     <string name="settings_import_media">Importar arquivo de vídeo ou áudio</string>
