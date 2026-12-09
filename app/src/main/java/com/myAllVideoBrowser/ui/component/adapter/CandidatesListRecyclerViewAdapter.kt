@@ -79,7 +79,12 @@ class CandidatesListRecyclerViewAdapter(
             this.videoInfo = downloadCandidates
             this.downloadCandidate = candidate
             this.isCandidateSelected = candidate == selected
-            this.tvTitle.text = getShortOfFormat(candidate, downloadCandidates.isDetectedBySuperX)
+            val shortTitle = getShortOfFormat(candidate, downloadCandidates.isDetectedBySuperX)
+            // When the site doesn't say which quality this is, don't show "unknown".
+            this.tvTitle.text =
+                if (shortTitle.isBlank() || shortTitle.equals("unknown", true) || shortTitle == "Error") {
+                    if (formats.size == 1) "Video" else "Option ${position + 1}"
+                } else shortTitle
 
             this.listener = object : CandidateFormatListener {
                 override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
@@ -105,14 +110,16 @@ class CandidatesListRecyclerViewAdapter(
             } else if (formatEntity.fileSize > 0) {
                 FileUtil.getFileSizeReadable(formatEntity.fileSize.toDouble())
             } else {
-                "Unknown"
+                null
             }
-            val fileSizeLine = "File size: $formatSize"
+            val fileSizeLine = formatSize?.let { "Size: $it" } ?: ""
 
+            // Only show details the site actually told us ("none"/"unknown" are noise).
+            fun known(v: String?) = !v.isNullOrBlank() && !v.equals("none", true) && !v.equals("unknown", true)
             val durationLine = formatDuration(formatEntity.duration ?: 0)
             val details = listOf(
-                "vcodec: ${formatEntity.vcodec ?: "unknown"}",
-                "acodec: ${formatEntity.acodec ?: "unknown"}",
+                if (known(formatEntity.vcodec)) "Video: ${formatEntity.vcodec}" else "",
+                if (known(formatEntity.acodec)) "Audio: ${formatEntity.acodec}" else "",
                 fileSizeLine,
                 formatEntity.formatNote,
                 if (durationLine.isNotEmpty()) "Duration: $durationLine" else ""
