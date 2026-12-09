@@ -20,6 +20,7 @@ import com.myAllVideoBrowser.ui.main.home.browser.DownloadButtonStateLoading
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTabViewModel
 import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
 import com.myAllVideoBrowser.util.AppLogger
+import com.myAllVideoBrowser.util.PageUrlStore
 import com.myAllVideoBrowser.util.ContextUtils
 import com.myAllVideoBrowser.util.CookieUtils
 import com.myAllVideoBrowser.util.DetectionLogger
@@ -375,6 +376,10 @@ open class VideoDetectionTabViewModel @Inject constructor(
         if (newInfo.formats.allFormats().isEmpty() || newInfo.id.isEmpty()) {
             return
         }
+
+        // Remember the page this video came from, so an expired link can be
+        // refreshed later by reopening the page (see LinkRefresher).
+        PageUrlStore.put(newInfo.originalUrl, webTabModel?.tabUrlInput?.get())
 
         val detectedVideos = _detectedVideosList.value ?: emptySet()
         val nextSet = detectedVideos.toMutableSet()

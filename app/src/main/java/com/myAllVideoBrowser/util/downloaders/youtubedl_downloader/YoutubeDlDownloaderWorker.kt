@@ -19,6 +19,8 @@ import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.Memory
+import com.myAllVideoBrowser.util.PageUrlStore
+import com.myAllVideoBrowser.ui.main.home.browser.BrowserFragment
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
@@ -68,6 +70,10 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
     private var restartsWithoutProgress = 0
     private var progressAtLastStart = 0
     private var restartDisposable: Disposable? = null
+
+    // A fresh copy of the video link, fetched from the page after the old one expired.
+    @Volatile
+    private var refreshedUrl: String? = null
 
     @Volatile
     var time = 0L
@@ -181,7 +187,7 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         /** URL FROM INPUT NOT FROM FORMAT BECAUSE FORMAT URL MAY NOT BE APPROPRIATE IN SOME CASES,
         FOR EXAMPLE SOUND SEPARATE FROM FORMAT IN MASTER LIST
          **/
-        val url = inputData.getString(
+        val url = refreshedUrl ?: inputData.getString(
             GenericDownloader.Constants.ORIGIN_KEY
         ) ?: run {
             failWork("YoutubeDlDownloaderWorker: ORIGIN_KEY is missing")
@@ -622,8 +628,10 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         autoRestarts++
 
         AppLogger.d("Auto-restarting download $taskId (#$autoRestarts) after: $message")
+        val originUrl = inputData.getString(GenericDownloader.Constants.ORIGIN_KEY) ?: ""
+        val pageUrl = PageUrlStore.get(originUrl)
         val status =
-            "Connection to the site was lost (link expired or too many requests). " +
+            "The site stopped sending the video (link expired or too many requests). " +
                     "Continuing automatically in ${RESTART_DELAY_SECONDS}s… (restart $autoRestarts)"
         showProgress(taskId, task.title, progressCached, status, tmpFile, false)
         saveProgress(
@@ -636,11 +644,46 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
         restartDisposable = Observable.timer(RESTART_DELAY_SECONDS, TimeUnit.SECONDS)
             .subscribeOn(Schedulers.io())
             .subscribe({
+                if (isCanceled || stopAndSavedIds.contains(taskId) || getDone() || isStopped) {
+                    return@subscribe
+                }
+                if (pageUrl != null) {
+                    refreshLinkFromPage(taskId, task, pageUrl, refreshedUrl ?: originUrl)
+                }
                 if (!isCanceled && !stopAndSavedIds.contains(taskId) && !getDone() && !isStopped) {
                     startDownload(task, true)
                 }
             }, { AppLogger.d("Auto-restart failed: $it") })
         return true
+    }
+
+    /**
+     * The site's video links carry a time-limited "ticket". Reopen the page the
+     * video came from in a hidden browser, press play, and take the fresh link
+     * it loads. The download then continues from where it stopped.
+     */
+    private fun refreshLinkFromPage(
+        taskId: String, task: VideoTaskItem, pageUrl: String, oldUrl: String
+    ) {
+        val status = "Getting a fresh video link from the page… (restart $autoRestarts)"
+        showProgress(taskId, task.title, progressCached, status, tmpFile, false)
+        saveProgress(
+            taskId,
+            LineInfo(taskId, 0.0, 0.0, sourceLine = status),
+            task.also { it.taskState = VideoTaskState.DOWNLOADING }
+        ).blockingFirst(Unit)
+
+        val userAgent = if (sharedPrefHelper.getIsDesktop()) BrowserFragment.DESKTOP_USER_AGENT else null
+        val fresh = try {
+            LinkRefresher.findFreshLink(applicationContext, pageUrl, oldUrl, userAgent)
+        } catch (e: Throwable) {
+            AppLogger.d("Link refresh failed: $e")
+            null
+        }
+        if (fresh != null) {
+            AppLogger.d("Fresh link for $taskId: $fresh")
+            refreshedUrl = fresh
+        }
     }
 
     private fun handleError(
