@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.myAllVideoBrowser.data.local.room.entity.VideoInfo
 import com.myAllVideoBrowser.ui.main.base.BaseViewModel
+import com.myAllVideoBrowser.ui.main.home.browser.webTab.SavedTabsStore
 import com.myAllVideoBrowser.ui.main.home.browser.webTab.WebTab
 import com.myAllVideoBrowser.util.SingleLiveEvent
 import com.myAllVideoBrowser.ui.main.settings.SettingsViewModel
@@ -39,6 +40,16 @@ class BrowserViewModel @Inject constructor() : BaseViewModel() {
     private val _currentTab = MutableLiveData(HOME_TAB_INDEX)
     val currentTab: LiveData<Int> = _currentTab
 
+    init {
+        // Bring back the tabs that were open last time (survives the app being
+        // closed in the background and app updates).
+        val saved = SavedTabsStore.load()
+        if (saved.tabs.isNotEmpty()) {
+            _tabs.value = listOf(WebTab.HOME_TAB) + saved.tabs
+            _currentTab.value = saved.currentIndex
+        }
+    }
+
     fun setM3U8Event(state: DownloadButtonState?) {
         if (state == null) {
             return
@@ -56,12 +67,14 @@ class BrowserViewModel @Inject constructor() : BaseViewModel() {
     fun setTabs(tabsList: List<WebTab>) {
         if (_tabs.value != tabsList) {
             _tabs.value = tabsList
+            SavedTabsStore.save(tabsList, _currentTab.value ?: HOME_TAB_INDEX)
         }
     }
 
     fun setCurrentTab(index: Int) {
         if (_currentTab.value != index) {
             _currentTab.value = index
+            SavedTabsStore.save(_tabs.value ?: emptyList(), index)
         }
     }
 
