@@ -90,6 +90,9 @@
     <string name="thread_count_for_regular_files">Thread Count for regular files: </string>
     <string name="thread_count_for_hls_and_mpd">Thread Count for HLS and MPD: </string>
     <string name="lock_screen_orientation_portrait">Lock portrait screen orientation</string>
+    <string name="download_wifi_only">Download over Wi-Fi only</string>
+    <string name="waiting_for_wifi">On mobile data: download will start when you\'re on Wi-Fi</string>
+    <string name="paused_for_wifi">Left Wi-Fi: downloads paused until you\'re back on Wi-Fi</string>
     <string name="regular_threads_count">Regular Threads Count:</string>
     <string name="m3u8_threads_count">M3U8 Threads Count:</string>
     <string name="downloads_location">Downloads Location</string>

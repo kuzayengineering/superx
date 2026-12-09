@@ -30,6 +30,8 @@ class SharedPrefHelper @Inject constructor(
         private const val M3U8_THREAD_COUNT = "M3U8_THREAD_COUNT"
         private const val VIDEO_DETECTION_TRESHOLD = "VIDEO_DETECTION_TRESHOLD"
         private const val IS_LOCK_PORTRAIT = "IS_LOCK_PORTRAIT"
+        private const val IS_WIFI_ONLY = "IS_WIFI_ONLY"
+        private const val PAUSED_FOR_WIFI_IDS = "PAUSED_FOR_WIFI_IDS"
         private const val USER_PROXY_CHAIN = "USER_PROXY_CHAIN"
         private const val IS_CHECK_EVERY_ON_M3U8 = "IS_CHECK_EVERY_ON_M3U8"
         private const val IS_AUTO_THEME = "IS_AUTO_THEME"
@@ -211,6 +213,28 @@ class SharedPrefHelper @Inject constructor(
     fun setVideoDetectionTreshold(count: Int) {
         sharedPreferences.edit {
             putInt(VIDEO_DETECTION_TRESHOLD, count)
+        }
+    }
+
+    /** Download only on Wi-Fi (not mobile data). On unless the user turns it off. */
+    fun getIsWifiOnly(): Boolean {
+        return sharedPreferences.getBoolean(IS_WIFI_ONLY, true)
+    }
+
+    fun setIsWifiOnly(isWifiOnly: Boolean) {
+        sharedPreferences.edit {
+            putBoolean(IS_WIFI_ONLY, isWifiOnly)
+        }
+    }
+
+    /** Downloads that were paused because the phone left Wi-Fi; resumed when it's back. */
+    fun getPausedForWifiIds(): Set<String> {
+        return sharedPreferences.getStringSet(PAUSED_FOR_WIFI_IDS, emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun setPausedForWifiIds(ids: Set<String>) {
+        sharedPreferences.edit {
+            putStringSet(PAUSED_FOR_WIFI_IDS, ids.toSet())
         }
     }
 

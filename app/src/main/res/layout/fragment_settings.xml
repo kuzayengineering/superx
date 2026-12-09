@@ -334,6 +334,21 @@
                             android:layout_height="wrap_content"
                             app:dividerInsetStart="16dp" />
 
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/wifi_only_check_box"
+                            android:layout_width="match_parent"
+                            android:layout_height="64dp"
+                            android:checked="@{viewModel.isWifiOnly}"
+                            android:onCheckedChanged="@{(_, isChecked) -> viewModel.setIsWifiOnly(isChecked)}"
+                            android:paddingHorizontal="16dp"
+                            android:text="@string/download_wifi_only"
+                            android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+
+                        <com.google.android.material.divider.MaterialDivider
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:dividerInsetStart="16dp" />
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

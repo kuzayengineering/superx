@@ -1,5 +1,6 @@
 package com.myAllVideoBrowser.ui.main.settings
 
+import com.myAllVideoBrowser.util.downloaders.WifiOnlyGate
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
@@ -78,6 +79,9 @@ class SettingsViewModel @Inject constructor(
     private val _isLockPortrait = MutableLiveData(false)
     val isLockPortrait: LiveData<Boolean> = _isLockPortrait
 
+    private val _isWifiOnly = MutableLiveData(true)
+    val isWifiOnly: LiveData<Boolean> = _isWifiOnly
+
     private val _isCheckIfEveryRequestOnM3u8 = MutableLiveData(true)
     val isCheckIfEveryRequestOnM3u8: LiveData<Boolean> = _isCheckIfEveryRequestOnM3u8
 
@@ -155,6 +159,7 @@ class SettingsViewModel @Inject constructor(
             val checkOnAudio = sharedPrefHelper.getIsCheckOnAudio()
             val videoTreshold = sharedPrefHelper.getVideoDetectionTreshold()
             val lockPortrait = sharedPrefHelper.getIsLockPortrait()
+            val wifiOnly = sharedPrefHelper.getIsWifiOnly()
             val askRedirection = sharedPrefHelper.getIsAskRedirection()
             val adBlockOn = sharedPrefHelper.getIsAdBlockOn()
             val downloadSubtitles = sharedPrefHelper.getIsDownloadSubtitles()
@@ -192,6 +197,7 @@ class SettingsViewModel @Inject constructor(
                 _isCheckOnAudio.value = checkOnAudio
                 _videoDetectionTreshold.value = videoTreshold
                 _isLockPortrait.value = lockPortrait
+                _isWifiOnly.value = wifiOnly
                 _isAskRedirection.value = askRedirection
                 _storageType.value = sType
                 _isAdBlockOn.value = adBlockOn
@@ -262,6 +268,16 @@ class SettingsViewModel @Inject constructor(
         _isForceStreamDetection.postValue(isTurnedOn)
         viewModelScope.launch(Dispatchers.IO) {
             sharedPrefHelper.setIsForceStreamDetection(isTurnedOn)
+        }
+    }
+
+    fun setIsWifiOnly(isWifiOnly: Boolean) {
+        if (_isWifiOnly.value == isWifiOnly) return
+        _isWifiOnly.postValue(isWifiOnly)
+        viewModelScope.launch(Dispatchers.IO) {
+            sharedPrefHelper.setIsWifiOnly(isWifiOnly)
+            // Start anything that was waiting (switched off), or pause on mobile data (switched on).
+            WifiOnlyGate.onSettingChanged()
         }
     }
 

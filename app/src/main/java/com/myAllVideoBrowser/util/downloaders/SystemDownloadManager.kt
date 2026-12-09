@@ -33,6 +33,10 @@ class SystemDownloadManager @Inject constructor(
         const val DOWNLOADING_EXT = ".DOWNLOADING"
     }
 
+    init {
+        WifiOnlyGate.attach(ContextUtils.getApplicationContext(), this, sharedPrefHelper)
+    }
+
     private fun getDownloader(videoInfo: VideoInfo): IDownloader {
         return when {
             videoInfo.isRegularDownload -> CustomRegularDownloader
@@ -45,11 +49,28 @@ class SystemDownloadManager @Inject constructor(
         AppLogger.d("SystemDownloadManager: startDownload ${videoInfo.id}")
         VideoMetadataManager.saveVideoInfo(videoInfo.id, videoInfo)
         createFlagFile(videoInfo.id, PENDING_EXT)
+        if (!WifiOnlyGate.isAllowedNow(context)) {
+            WifiOnlyGate.showWaitingMessage(context)
+        }
         checkQueue(context)
+    }
+
+    /** IDs of downloads that are running right now. */
+    fun activeTaskIds(): List<String> {
+        val files = fileUtil.tmpDir.listFiles { _, name -> name.endsWith(DOWNLOADING_EXT) } ?: emptyArray()
+        return files.map { it.name.removeSuffix(DOWNLOADING_EXT) }
+    }
+
+    /** Pause because the phone left Wi-Fi; WifiOnlyGate resumes it later. */
+    fun pauseForWifi(context: Context, videoInfo: VideoInfo) {
+        AppLogger.d("SystemDownloadManager: pauseForWifi ${videoInfo.id}")
+        getDownloader(videoInfo).pauseDownload(context, videoInfo)
+        removeFlagFiles(videoInfo.id)
     }
 
     override fun pauseDownload(context: Context, videoInfo: VideoInfo) {
         AppLogger.d("SystemDownloadManager: pauseDownload ${videoInfo.id}")
+        WifiOnlyGate.forget(videoInfo.id)
         getDownloader(videoInfo).pauseDownload(context, videoInfo)
         removeFlagFiles(videoInfo.id)
         checkQueue(context)
@@ -62,6 +83,7 @@ class SystemDownloadManager @Inject constructor(
 
     override fun cancelDownload(context: Context, videoInfo: VideoInfo, removeFile: Boolean) {
         AppLogger.d("SystemDownloadManager: cancelDownload ${videoInfo.id}")
+        WifiOnlyGate.forget(videoInfo.id)
         getDownloader(videoInfo).cancelDownload(context, videoInfo, removeFile)
         VideoMetadataManager.deleteVideoInfo(videoInfo.id)
         removeFlagFiles(videoInfo.id)
@@ -70,6 +92,7 @@ class SystemDownloadManager @Inject constructor(
 
     override fun stopAndSaveDownload(context: Context, videoInfo: VideoInfo) {
         AppLogger.d("SystemDownloadManager: stopAndSave ${videoInfo.id}")
+        WifiOnlyGate.forget(videoInfo.id)
         getDownloader(videoInfo).stopAndSaveDownload(context, videoInfo)
         VideoMetadataManager.deleteVideoInfo(videoInfo.id)
         removeFlagFiles(videoInfo.id)
@@ -85,6 +108,11 @@ class SystemDownloadManager @Inject constructor(
     fun checkQueue(context: Context) {
         val tmpDir = fileUtil.tmpDir
         if (!tmpDir.exists()) tmpDir.mkdirs()
+
+        if (!WifiOnlyGate.isAllowedNow(context)) {
+            AppLogger.d("SystemDownloadManager: not on Wi-Fi, queued downloads wait")
+            return
+        }
 
         val downloadingFiles =
             tmpDir.listFiles { _, name -> name.endsWith(DOWNLOADING_EXT) } ?: emptyArray()
