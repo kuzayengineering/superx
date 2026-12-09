@@ -839,6 +839,10 @@ class WebTabFragment : BaseWebTabFragment() {
             videoInfo: VideoInfo, format: String, videoTitle: String
         ) {
             onVideoDownloadPropagate(videoInfo, videoTitle, format)
+            // The download has started; close the video box and go back to the page.
+            if (isDetectedVideosTabFragmentVisible()) {
+                mainActivity.supportFragmentManager.popBackStack()
+            }
         }
 
         override fun onSelectFormat(videoInfo: VideoInfo, format: String) {
