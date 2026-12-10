@@ -1,5 +1,6 @@
 package com.myAllVideoBrowser.ui.main.settings
 
+import com.myAllVideoBrowser.util.downloaders.SystemDownloadManager
 import com.myAllVideoBrowser.util.downloaders.WifiOnlyGate
 import android.content.Context
 import android.net.Uri
@@ -36,7 +37,38 @@ class SettingsViewModel @Inject constructor(
     private val historyRepository: HistoryRepository,
     private val topPagesRepository: TopPagesRepository,
     private val fileUtil: FileUtil,
+    private val systemDownloadManager: SystemDownloadManager,
 ) : BaseViewModel() {
+
+    private val _leftoverFilesText = MutableLiveData("")
+    val leftoverFilesText: LiveData<String> = _leftoverFilesText
+    val confirmClearLeftoversEvent = SingleLiveEvent<Long>()
+    val leftoversClearedEvent = SingleLiveEvent<Long>()
+
+    /** Measure leftover download pieces (everything not running or queued). */
+    fun refreshLeftoverFiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val bytes = try { systemDownloadManager.leftoverBytes(emptySet()) } catch (_: Throwable) { 0L }
+            _leftoverFilesText.postValue(
+                if (bytes > 0) FileUtil.getFileSizeReadable(bytes.toDouble()) else "none"
+            )
+        }
+    }
+
+    fun onClearLeftoversClicked() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val bytes = try { systemDownloadManager.leftoverBytes(emptySet()) } catch (_: Throwable) { 0L }
+            confirmClearLeftoversEvent.postValue(bytes)
+        }
+    }
+
+    fun clearLeftovers() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val freed = try { systemDownloadManager.cleanLeftovers(emptySet()) } catch (_: Throwable) { 0L }
+            leftoversClearedEvent.postValue(freed)
+            refreshLeftoverFiles()
+        }
+    }
 
     private val _isAskRedirection = MutableLiveData(false)
     val isAskRedirection: LiveData<Boolean> = _isAskRedirection

@@ -261,6 +261,35 @@ class SettingsFragment : BaseFragment() {
         settingsViewModel.clearCookiesEvent.observe(viewLifecycleOwner) {
             systemUtil.clearCookies(context)
         }
+        settingsViewModel.refreshLeftoverFiles()
+        settingsViewModel.confirmClearLeftoversEvent.observe(viewLifecycleOwner) { bytes ->
+            val ctx = context ?: return@observe
+            if ((bytes ?: 0L) <= 0L) {
+                Toast.makeText(ctx, R.string.leftover_files_none, Toast.LENGTH_SHORT).show()
+                return@observe
+            }
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.leftover_files_title)
+                .setMessage(
+                    getString(
+                        R.string.leftover_files_confirm,
+                        FileUtil.getFileSizeReadable(bytes!!.toDouble())
+                    )
+                )
+                .setPositiveButton(R.string.leftover_files_clear) { _, _ ->
+                    settingsViewModel.clearLeftovers()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        settingsViewModel.leftoversClearedEvent.observe(viewLifecycleOwner) { freed ->
+            val ctx = context ?: return@observe
+            Toast.makeText(
+                ctx,
+                getString(R.string.leftover_files_cleared, FileUtil.getFileSizeReadable((freed ?: 0L).toDouble())),
+                Toast.LENGTH_LONG
+            ).show()
+        }
         settingsViewModel.exportHistoryEvent.observe(viewLifecycleOwner) { success ->
             val msg = if (success == true) {
                 R.string.history_exported_success

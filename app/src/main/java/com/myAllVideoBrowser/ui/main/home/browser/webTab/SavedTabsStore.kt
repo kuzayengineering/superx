@@ -14,6 +14,7 @@ object SavedTabsStore {
     private const val KEY_TABS = "saved_browser_tabs"
     private const val KEY_CURRENT = "saved_browser_current_tab"
     private const val MAX_TABS = 30
+    private const val KEY_AWAITING_LOAD = "saved_browser_awaiting_load"
     private val kv: MMKV by lazy { MMKV.mmkvWithID("browser_tabs") }
 
     data class Saved(val tabs: List<WebTab>, val currentIndex: Int)
@@ -42,8 +43,43 @@ object SavedTabsStore {
         }
     }
 
-    /** Returns the saved tabs (without the home tab) and the index to show (0 = home). */
+    /** A page finished loading: the reopened tabs are healthy. */
+    fun markPageLoaded() {
+        try {
+            if (kv.decodeBool(KEY_AWAITING_LOAD, false)) kv.encode(KEY_AWAITING_LOAD, false)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Returns the saved tabs (without the home tab) and the index to show (0 = home).
+     *
+     * Safety: a reopened page can freeze the app's browser (one stuck page blocks
+     * every tab). If last time we reopened a page and it never finished loading,
+     * don't reopen anything this time - start from Home with no saved tabs.
+     */
     fun load(): Saved {
+        try {
+            if (kv.decodeBool(KEY_AWAITING_LOAD, false)) {
+                AppLogger.d("SavedTabsStore: last reopened page never loaded; starting from Home")
+                kv.encode(KEY_AWAITING_LOAD, false)
+                kv.encode(KEY_TABS, "[]")
+                kv.encode(KEY_CURRENT, 0)
+                return Saved(emptyList(), 0)
+            }
+        } catch (_: Throwable) {
+        }
+        val saved = loadSaved()
+        if (saved.currentIndex > 0) {
+            try {
+                kv.encode(KEY_AWAITING_LOAD, true)
+            } catch (_: Throwable) {
+            }
+        }
+        return saved
+    }
+
+    private fun loadSaved(): Saved {
         return try {
             val arr = JSONArray(kv.decodeString(KEY_TABS) ?: "[]")
             val tabs = (0 until arr.length()).mapNotNull { i ->

@@ -1,5 +1,6 @@
 package com.myAllVideoBrowser.util.downloaders
 
+import com.myAllVideoBrowser.util.TempFilesCleaner
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -54,6 +55,23 @@ class SystemDownloadManager @Inject constructor(
         }
         checkQueue(context)
     }
+
+    /** Downloads running, queued, or paused waiting for Wi-Fi: their pieces must stay. */
+    private fun busyTaskIds(): Set<String> {
+        val files = fileUtil.tmpDir.listFiles { _, name ->
+            name.endsWith(DOWNLOADING_EXT) || name.endsWith(PENDING_EXT)
+        } ?: emptyArray()
+        return files.map { it.name.removeSuffix(DOWNLOADING_EXT).removeSuffix(PENDING_EXT) }.toSet() +
+                sharedPrefHelper.getPausedForWifiIds()
+    }
+
+    /** Size of leftover download pieces not belonging to [keepIds] or a busy download. */
+    fun leftoverBytes(keepIds: Set<String>): Long =
+        TempFilesCleaner.sizeOf(TempFilesCleaner.leftovers(fileUtil.tmpDir, keepIds + busyTaskIds()))
+
+    /** Delete leftover download pieces, keeping [keepIds] and busy downloads. Returns bytes freed. */
+    fun cleanLeftovers(keepIds: Set<String>): Long =
+        TempFilesCleaner.clean(fileUtil.tmpDir, keepIds + busyTaskIds())
 
     /** IDs of downloads that are running right now. */
     fun activeTaskIds(): List<String> {

@@ -1,5 +1,6 @@
 package com.myAllVideoBrowser.ui.main.home.browser
 
+import com.myAllVideoBrowser.ui.main.home.browser.webTab.SavedTabsStore
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.ViewGroup
@@ -1079,6 +1080,7 @@ class CustomWebViewClient(
 
     override fun onPageFinished(view: WebView, url: String) {
         super.onPageFinished(view, url)
+        if (url.startsWith("http")) SavedTabsStore.markPageLoaded()
         tabViewModel.finishPage(url)
     }
 

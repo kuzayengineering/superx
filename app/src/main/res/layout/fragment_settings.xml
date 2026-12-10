@@ -70,6 +70,39 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
+                        <LinearLayout
+                            android:id="@+id/layout_clear_leftovers"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="64dp"
+                            android:background="?attr/selectableItemBackground"
+                            android:onClick="@{() -> viewModel.onClearLeftoversClicked()}"
+                            android:orientation="vertical"
+                            android:gravity="center_vertical"
+                            android:paddingHorizontal="16dp"
+                            android:paddingVertical="8dp"
+                            android:focusable="true"
+                            android:clickable="true">
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/leftover_files_title"
+                                android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+
+                            <com.google.android.material.textview.MaterialTextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@{@string/leftover_files_summary(viewModel.leftoverFilesText)}"
+                                android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                        </LinearLayout>
+
+                        <com.google.android.material.divider.MaterialDivider
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:dividerInsetStart="16dp" />
+
                         <androidx.constraintlayout.widget.ConstraintLayout
                             android:id="@+id/layout_clear_cookie"
                             android:layout_width="match_parent"

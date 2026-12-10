@@ -91,6 +91,12 @@
     <string name="thread_count_for_hls_and_mpd">Thread Count for HLS and MPD: </string>
     <string name="lock_screen_orientation_portrait">Lock portrait screen orientation</string>
     <string name="download_wifi_only">Download over Wi-Fi only</string>
+    <string name="leftover_files_title">Clear leftover download files</string>
+    <string name="leftover_files_summary">Unfinished pieces of downloads: %1$s</string>
+    <string name="leftover_files_confirm">Delete %1$s of unfinished download pieces? Downloads that are running or queued are not affected. Paused or failed downloads will have to start over.</string>
+    <string name="leftover_files_clear">Delete</string>
+    <string name="leftover_files_none">No leftover download files</string>
+    <string name="leftover_files_cleared">Freed %1$s</string>
     <string name="waiting_for_wifi">On mobile data: download will start when you\'re on Wi-Fi</string>
     <string name="paused_for_wifi">Left Wi-Fi: downloads paused until you\'re back on Wi-Fi</string>
     <string name="regular_threads_count">Regular Threads Count:</string>

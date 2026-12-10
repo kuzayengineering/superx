@@ -44,6 +44,26 @@ class ProgressViewModel @Inject constructor(
 
     override fun start() {
         downloadProgressStartListen()
+        cleanLeftoverDownloadFiles()
+    }
+
+    // Remove pieces of downloads that are no longer in the Progress list
+    // (deleted, finished or abandoned). Paused or failed downloads keep theirs
+    // so they can still be resumed.
+    private fun cleanLeftoverDownloadFiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val keep = progressRepository.getProgressInfos().blockingFirst(emptyList())
+                    .filter {
+                        it.downloadStatus != VideoTaskState.SUCCESS &&
+                                it.downloadStatus != VideoTaskState.CANCELED
+                    }
+                    .map { it.id }.toSet()
+                systemDownloadManager.cleanLeftovers(keep)
+            } catch (e: Throwable) {
+                com.myAllVideoBrowser.util.AppLogger.d("Leftover cleanup failed: $e")
+            }
+        }
     }
 
     override fun stop() {
