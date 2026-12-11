@@ -63,12 +63,22 @@ class SegmentDownloader(
                     if (!response.isSuccessful) {
                         throw IOException("Failed to download segment $segmentIdentifier. HTTP ${response.code}")
                     }
+                    // Some sites answer an expired or refused request with an error
+                    // web page instead of video. Saving that as a piece would cut the
+                    // finished video short, so treat it as a failed attempt.
+                    val type = response.header("Content-Type")?.lowercase() ?: ""
+                    if (type.contains("text/html") || type.contains("json") || type.contains("xml") && !type.contains("dash")) {
+                        throw IOException("Segment $segmentIdentifier: server sent a web page ($type), not video")
+                    }
 
                     var bytesCopied = 0L
                     response.body.byteStream().use { input ->
                         outputFile.outputStream().use { output ->
                             bytesCopied = input.copyTo(output)
                         }
+                    }
+                    if (bytesCopied == 0L) {
+                        throw IOException("Segment $segmentIdentifier: server sent an empty piece")
                     }
                     AppLogger.d("$logPrefix: Segment $segmentIdentifier downloaded successfully.")
                     onProgress?.invoke(bytesCopied)

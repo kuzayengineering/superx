@@ -19,6 +19,7 @@ import com.myAllVideoBrowser.R
 import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.FileUtil
 import com.myAllVideoBrowser.util.Memory
+import com.myAllVideoBrowser.util.MediaCheck
 import com.myAllVideoBrowser.util.PageUrlStore
 import com.myAllVideoBrowser.ui.main.home.browser.BrowserFragment
 import com.yausername.youtubedl_android.YoutubeDL
@@ -388,6 +389,15 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                 val isAudioOnlyExtract =
                     inputData.getBoolean(GenericDownloader.Constants.IS_AUDIO_ONLY_EXTRACT, false)
 
+                // Safety net: a download can "finish" with a file that only plays
+                // part of the way. Compare its length with what the site reported.
+                val incomplete = if (isAudioOnlyExtract) null else try {
+                    val expectedMs = deserializeVideoFormat(taskId).duration ?: 0L
+                    MediaCheck.shortfall(finalFile, expectedMs / 1000.0)
+                } catch (_: Throwable) {
+                    null
+                }
+
                 val destinationFile = fileUtil.folderDir.resolve(finalFile.name).let {
                     fixFileName(it.absolutePath, isAudioOnlyExtract)
                 }.let {
@@ -408,9 +418,12 @@ class YoutubeDlDownloaderWorker(appContext: Context, workerParams: WorkerParamet
                 }
                 finishWork(VideoTaskItem(url).also { f ->
                     f.fileName = finalFile.name
-                    f.errorCode = if (moved) 0 else 1
+                    f.errorCode = if (moved && incomplete == null) 0 else 1
                     f.percent = 100F
-                    f.taskState = if (moved) VideoTaskState.SUCCESS else VideoTaskState.ERROR
+                    f.taskState = if (moved && incomplete == null) VideoTaskState.SUCCESS else VideoTaskState.ERROR
+                    if (incomplete != null) {
+                        f.errorMessage = "Saved, but the video is incomplete: it $incomplete. Try downloading it again."
+                    }
                 })
             } else {
                 val fixedList = tmpFile.listFiles()?.filter { !it.name.contains("part") }

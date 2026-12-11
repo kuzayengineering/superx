@@ -3,6 +3,7 @@ package com.myAllVideoBrowser.util.downloaders.super_x_downloader.strategy
 import com.antonkarpenko.ffmpegkit.ReturnCode
 import com.myAllVideoBrowser.util.AppLogger
 import com.myAllVideoBrowser.util.FileUtil
+import com.myAllVideoBrowser.util.MediaCheck
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskItem
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.models.VideoTaskState
 import com.myAllVideoBrowser.util.downloaders.generic_downloader.workers.Progress
@@ -23,6 +24,34 @@ import java.util.concurrent.atomic.AtomicLong
  * This class is responsible for parsing the playlist, downloading all segments in parallel,
  * and merging them into a final file using FFmpeg.
  */
+/**
+ * Pieces that can't be right: ones the joining step reported as unreadable, and
+ * ones far smaller than the others (typically an error page saved as video).
+ */
+internal fun findDamagedSegments(
+    dir: File, videoExt: String, audioExt: String, mergeLogs: String
+): List<File> {
+    val bad = mutableSetOf<File>()
+    // 1. Files FFmpeg complained about.
+    val errorLine = Regex("(?i)invalid data|impossible to open|error|corrupt")
+    val nameRe = Regex("(audio_segment|segment)_\\d{5}\\.(ts|m4s)")
+    mergeLogs.lineSequence().filter { errorLine.containsMatchIn(it) }.forEach { line ->
+        nameRe.findAll(line).forEach { m -> dir.resolve(m.value).takeIf { it.exists() }?.let(bad::add) }
+    }
+    // 2. Size outliers within each track.
+    for ((prefix, ext) in listOf("segment_" to videoExt, "audio_segment_" to audioExt)) {
+        val files = (dir.listFiles() ?: emptyArray())
+            .filter { it.name.startsWith(prefix) && it.name.endsWith(".$ext") }
+            .sortedBy { it.name }
+        if (files.size < 5) continue
+        val sizes = files.map { it.length() }.sorted()
+        val median = sizes[sizes.size / 2]
+        // Ignore the last piece: it is often legitimately short.
+        files.dropLast(1).filter { it.length() < median / 4 }.forEach { bad.add(it) }
+    }
+    return bad.toList()
+}
+
 class HlsDownloader(
     private val httpClient: OkHttpClient,
     private val getMediaSegments: suspend (url: String, headers: Map<String, String>) -> Pair<List<HlsPlaylistParser.MediaSegment>?, List<HlsPlaylistParser.MediaSegment>?>,
@@ -268,6 +297,31 @@ class HlsDownloader(
                 mergeFlagFile.delete()
             } else {
                 throw IOException("FFmpeg failed to merge segments. Return code: ${mergeSession.returnCode}. Logs: ${mergeSession.allLogsAsString}")
+            }
+
+            // 5. Make sure the finished video is as long as the playlist says.
+            //    The joining step can quietly stop at a damaged piece and still
+            //    report success, leaving a video that only plays part way.
+            val expectedSeconds = if (!videoSegments.isNullOrEmpty()) {
+                videoSegments.sumOf { it.duration }
+            } else {
+                audioSegments?.sumOf { it.duration } ?: 0.0
+            }
+            val shortfall = MediaCheck.shortfall(finalOutputFile, expectedSeconds)
+            if (shortfall != null) {
+                val bad = findDamagedSegments(
+                    downloadDir, videoExt, audioExt, mergeSession.allLogsAsString ?: ""
+                )
+                AppLogger.w("HLS: merged video $shortfall; damaged pieces: ${bad.map { it.name }}")
+                if (bad.isNotEmpty()) {
+                    bad.forEach { it.delete() }
+                    finalOutputFile.delete()
+                    mergeFlagFile.delete()
+                    throw IOException(
+                        "Video incomplete ($shortfall): ${bad.size} damaged piece(s) removed. " +
+                                "Press resume to download them again."
+                    )
+                }
             }
 
             AppLogger.d("HLS: Merge completed successfully.")
