@@ -17,8 +17,23 @@ object VideoMetadataManager {
         kv.encode(id, json)
     }
 
+    fun toJson(videoInfo: VideoInfo): String = gson.toJson(videoInfo)
+
+    /** All downloads whose details are still kept (unfinished or failed ones). */
+    fun allKeptIds(): List<String> = try {
+        kv.allKeys()?.filter { UUID_RE.matches(it) } ?: emptyList()
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
+    private val UUID_RE = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
     fun getVideoInfo(id: String): VideoInfo? {
-        val json = kv.decodeString(id) ?: return null
+        val json = try { kv.decodeString(id) } catch (_: Throwable) { null } ?: return null
+        return fromJson(json)
+    }
+
+    fun fromJson(json: String): VideoInfo? {
         return try {
             gson.fromJson(json, VideoInfo::class.java)?.apply {
                 // Manually enforce non-nullability to prevent GSON reflection bypass

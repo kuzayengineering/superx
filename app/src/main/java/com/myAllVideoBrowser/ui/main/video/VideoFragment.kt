@@ -155,14 +155,22 @@ class VideoFragment : BaseFragment() {
                 val result = com.myAllVideoBrowser.util.MediaCheck.checkPlayable(ctx, video.uri)
                 result.problem?.let { problems.add(video to it) }
             }
+            // Look up where each broken video came from, so it can be fetched again.
+            val sources = problems.associate { (video, _) ->
+                video to com.myAllVideoBrowser.data.local.DownloadSourceStore.findForFile(video.name)
+            }
             withContext(Dispatchers.Main) {
                 progress.dismiss()
-                showCheckResults(toCheck.size, problems)
+                showCheckResults(toCheck.size, problems, sources)
             }
         }
     }
 
-    private fun showCheckResults(checked: Int, problems: List<Pair<LocalVideo, String>>) {
+    private fun showCheckResults(
+        checked: Int,
+        problems: List<Pair<LocalVideo, String>>,
+        sources: Map<LocalVideo, com.myAllVideoBrowser.data.local.room.entity.VideoInfo?>
+    ) {
         val ctx = context ?: return
         if (problems.isEmpty()) {
             MaterialAlertDialogBuilder(ctx)
@@ -172,22 +180,61 @@ class VideoFragment : BaseFragment() {
                 .show()
             return
         }
+        val canRetry = problems.filter { sources[it.first] != null }
+        val cannotRetry = problems.size - canRetry.size
         val text = buildString {
             append(getString(R.string.check_downloads_found, problems.size, checked))
             append("\n\n")
-            problems.forEach { (video, problem) -> append("• ${video.name}\n   $problem\n\n") }
-            append(getString(R.string.check_downloads_advice))
+            problems.forEach { (video, problem) ->
+                append("• ${video.name}\n   $problem\n")
+                if (sources[video] == null) {
+                    append("   ${getString(R.string.check_downloads_no_source)}\n")
+                }
+                append("\n")
+            }
+            if (canRetry.isNotEmpty()) {
+                append(getString(R.string.check_downloads_can_retry, canRetry.size))
+            }
+            if (cannotRetry > 0) {
+                if (canRetry.isNotEmpty()) append("\n\n")
+                append(getString(R.string.check_downloads_advice))
+            }
         }
-        MaterialAlertDialogBuilder(ctx)
+        val dialog = MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.check_downloads)
             .setMessage(text)
-            .setPositiveButton(R.string.ok, null)
             .setNegativeButton(R.string.check_downloads_delete_broken) { _, _ ->
                 showDeleteConfirmationDialog {
                     problems.forEach { (video, _) -> videoViewModel.deleteVideo(ctx, video) }
                 }
             }
-            .show()
+        if (canRetry.isNotEmpty()) {
+            dialog.setPositiveButton(
+                getString(R.string.check_downloads_retry, canRetry.size)
+            ) { _, _ -> downloadAgain(canRetry.map { it.first to sources[it.first]!! }) }
+            dialog.setNeutralButton(R.string.check_downloads_close, null)
+        } else {
+            dialog.setPositiveButton(R.string.ok, null)
+        }
+        dialog.show()
+    }
+
+    /** Replaces each broken video with a fresh download from the same source. */
+    private fun downloadAgain(
+        items: List<Pair<LocalVideo, com.myAllVideoBrowser.data.local.room.entity.VideoInfo>>
+    ) {
+        val ctx = context ?: return
+        val progressViewModel = mainActivity.progressViewModel
+        items.forEach { (video, source) ->
+            // Remove the broken copy first so the new one gets the same name.
+            videoViewModel.deleteVideo(ctx, video)
+            progressViewModel.downloadVideo(
+                ctx, com.myAllVideoBrowser.data.local.DownloadSourceStore.freshCopy(source)
+            )
+        }
+        Toast.makeText(
+            ctx, getString(R.string.check_downloads_retry_started, items.size), Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun setupNavigationObservers() {

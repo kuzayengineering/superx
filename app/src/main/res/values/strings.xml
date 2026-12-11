@@ -96,7 +96,12 @@
     <string name="check_downloads_progress">Checking video %1$d of %2$d…</string>
     <string name="check_downloads_all_ok">All %1$d recent videos play all the way through.</string>
     <string name="check_downloads_found">%1$d of %2$d recent videos can\'t play all the way through:</string>
-    <string name="check_downloads_advice">These need to be downloaded again.</string>
+    <string name="check_downloads_advice">Videos marked "source not remembered" were downloaded before the app started remembering sources. Open their web page in the browser and download them there.</string>
+    <string name="check_downloads_no_source">(source not remembered)</string>
+    <string name="check_downloads_can_retry">Press "Download again" to replace %1$d broken video(s) with a fresh download from the same source. Progress shows in the Progress tab.</string>
+    <string name="check_downloads_retry">Download again (%1$d)</string>
+    <string name="check_downloads_retry_started">Downloading %1$d video(s) again. See the Progress tab.</string>
+    <string name="check_downloads_close">Close</string>
     <string name="check_downloads_delete_broken">Delete these</string>
     <string name="leftover_files_title">Clear leftover download files</string>
     <string name="leftover_files_summary">Unfinished pieces of downloads: %1$s</string>

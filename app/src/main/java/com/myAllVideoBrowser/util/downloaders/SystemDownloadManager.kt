@@ -49,6 +49,7 @@ class SystemDownloadManager @Inject constructor(
     override fun startDownload(context: Context, videoInfo: VideoInfo) {
         AppLogger.d("SystemDownloadManager: startDownload ${videoInfo.id}")
         VideoMetadataManager.saveVideoInfo(videoInfo.id, videoInfo)
+        com.myAllVideoBrowser.data.local.DownloadSourceStore.remember(videoInfo)
         createFlagFile(videoInfo.id, PENDING_EXT)
         if (!WifiOnlyGate.isAllowedNow(context)) {
             WifiOnlyGate.showWaitingMessage(context)
