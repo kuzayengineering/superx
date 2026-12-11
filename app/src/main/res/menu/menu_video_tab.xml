@@ -1,0 +1,10 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/item_check_downloads"
+        android:icon="@drawable/verified_user_24px"
+        android:title="@string/check_downloads"
+        app:showAsAction="always" />
+
+</menu>

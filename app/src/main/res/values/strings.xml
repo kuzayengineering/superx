@@ -91,6 +91,13 @@
     <string name="thread_count_for_hls_and_mpd">Thread Count for HLS and MPD: </string>
     <string name="lock_screen_orientation_portrait">Lock portrait screen orientation</string>
     <string name="download_wifi_only">Download over Wi-Fi only</string>
+    <string name="check_downloads">Check recent downloads</string>
+    <string name="check_downloads_none">No downloaded videos to check</string>
+    <string name="check_downloads_progress">Checking video %1$d of %2$d…</string>
+    <string name="check_downloads_all_ok">All %1$d recent videos play all the way through.</string>
+    <string name="check_downloads_found">%1$d of %2$d recent videos can\'t play all the way through:</string>
+    <string name="check_downloads_advice">These need to be downloaded again.</string>
+    <string name="check_downloads_delete_broken">Delete these</string>
     <string name="leftover_files_title">Clear leftover download files</string>
     <string name="leftover_files_summary">Unfinished pieces of downloads: %1$s</string>
     <string name="leftover_files_confirm">Delete %1$s of unfinished download pieces? Downloads that are running or queued are not affected. Paused or failed downloads will have to start over.</string>

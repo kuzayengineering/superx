@@ -101,8 +101,93 @@ class VideoFragment : BaseFragment() {
 
         setupSelectionControls()
         setupNavigationObservers()
+        setupCheckDownloads()
 
         return dataBinding.root
+    }
+
+    // "Check recent downloads": find videos that can't play all the way through.
+    private fun setupCheckDownloads() {
+        val toolbar = dataBinding.toolbar
+        toolbar.inflateMenu(R.menu.menu_video_tab)
+        toolbar.menu.findItem(R.id.item_check_downloads)?.icon?.setTint(
+            com.google.android.material.color.MaterialColors.getColor(
+                toolbar, com.google.android.material.R.attr.colorOnSurface
+            )
+        )
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.item_check_downloads) {
+                checkRecentDownloads()
+                true
+            } else false
+        }
+    }
+
+    private fun checkRecentDownloads() {
+        val ctx = context ?: return
+        val all = videoViewModel.localVideos.value ?: emptyList()
+        if (all.isEmpty()) {
+            Toast.makeText(ctx, R.string.check_downloads_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        // "Recent" = changed in the last 30 days; if none, the newest 20.
+        fun modified(v: LocalVideo): Long = try {
+            if (v.uri.scheme == "file") File(v.uri.path ?: "").lastModified() else 0L
+        } catch (_: Throwable) {
+            0L
+        }
+        val monthAgo = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+        val newestFirst = all.sortedByDescending { modified(it) }
+        val toCheck = newestFirst.filter { modified(it) >= monthAgo }.ifEmpty { newestFirst.take(20) }
+
+        val progress = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.check_downloads)
+            .setMessage(getString(R.string.check_downloads_progress, 0, toCheck.size))
+            .setCancelable(false)
+            .show()
+
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val problems = mutableListOf<Pair<LocalVideo, String>>()
+            toCheck.forEachIndexed { i, video ->
+                withContext(Dispatchers.Main) {
+                    progress.setMessage(getString(R.string.check_downloads_progress, i + 1, toCheck.size))
+                }
+                val result = com.myAllVideoBrowser.util.MediaCheck.checkPlayable(ctx, video.uri)
+                result.problem?.let { problems.add(video to it) }
+            }
+            withContext(Dispatchers.Main) {
+                progress.dismiss()
+                showCheckResults(toCheck.size, problems)
+            }
+        }
+    }
+
+    private fun showCheckResults(checked: Int, problems: List<Pair<LocalVideo, String>>) {
+        val ctx = context ?: return
+        if (problems.isEmpty()) {
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.check_downloads)
+                .setMessage(getString(R.string.check_downloads_all_ok, checked))
+                .setPositiveButton(R.string.ok, null)
+                .show()
+            return
+        }
+        val text = buildString {
+            append(getString(R.string.check_downloads_found, problems.size, checked))
+            append("\n\n")
+            problems.forEach { (video, problem) -> append("• ${video.name}\n   $problem\n\n") }
+            append(getString(R.string.check_downloads_advice))
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.check_downloads)
+            .setMessage(text)
+            .setPositiveButton(R.string.ok, null)
+            .setNegativeButton(R.string.check_downloads_delete_broken) { _, _ ->
+                showDeleteConfirmationDialog {
+                    problems.forEach { (video, _) -> videoViewModel.deleteVideo(ctx, video) }
+                }
+            }
+            .show()
     }
 
     private fun setupNavigationObservers() {
